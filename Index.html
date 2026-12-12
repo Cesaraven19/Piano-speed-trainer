@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>Piano Speed Trainer</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:900px;margin:auto;padding:18px}
+header{background:#172554;color:white;padding:22px;border-radius:18px;margin-bottom:16px}
+h1{font-size:26px;margin:0 0 5px}header p{margin:0;color:#dbeafe}
+.card{background:white;border:1px solid #dce3ee;border-radius:16px;padding:16px;margin:13px 0;box-shadow:0 3px 12px #14213d0a}
+h2{font-size:18px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#475569;font-weight:600}
+input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;color:#172033;background:white}
+button{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer;background:#e2e8f0;color:#172033}
+button.primary{background:#1d4ed8;color:white}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.status{padding:10px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:#f8fafc;padding:12px;border-radius:12px}.stat small{display:block;color:#64748b}.stat strong{font-size:24px}
+.bar{height:12px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:10px 0}.bar span{display:block;height:100%;width:0;background:#16a34a;transition:width .2s}
+.notes{font-size:19px;line-height:1.8;word-break:break-word}.muted{color:#64748b;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0}
+.hidden{display:none}
+@media(max-width:520px){.wrap{padding:10px}header{padding:17px}h1{font-size:22px}}
+</style>
+</head>
+<body><main class="wrap">
+<header><h1>🎹 Piano Speed Trainer</h1><p>Entrenamiento progresivo · Hanon y Czerny · MIDI</p></header>
+
+<section class="card">
+<h2>1. Configuración personal</h2>
+<div class="grid">
+<label>Método<select id="method"><option value="hanon">Hanon</option><option value="czerny">Czerny (patrones de práctica)</option></select></label>
+<label>Ejercicio<select id="exercise"><option value="0">Ejercicio 1</option><option value="1">Ejercicio 2</option><option value="2">Ejercicio 3</option></select></label>
+<label>Mano<select id="hand"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="both">Ambas (alternadas en esta versión)</option></select></label>
+<label>Velocidad inicial (BPM)<input id="start" type="number" min="20" max="300" value="45"></label>
+<label>Velocidad objetivo (BPM)<input id="target" type="number" min="20" max="300" value="100"></label>
+<label>Exactitud mínima (%)<input id="threshold" type="number" min="1" max="100" value="90"></label>
+<label>Incremento por éxito (%)<input id="increment" type="number" min="0.1" max="50" step="0.1" value="3"></label>
+<label>Tolerancia rítmica (ms)<input id="tolerance" type="number" min="20" max="1000" value="150"></label>
+<label>Repeticiones por intento<input id="reps" type="number" min="1" max="20" value="2"></label>
+<label>Descanso entre intentos (segundos)<input id="rest" type="number" min="0" max="300" value="5"></label>
+</div>
+<div class="actions"><button id="save">Guardar mi configuración</button><button id="defaults">Restaurar valores iniciales</button></div>
+<p class="muted">Todos los parámetros se pueden cambiar. La configuración se guarda en este navegador en este dispositivo.</p>
+</section>
+
+<section class="card">
+<h2>2. Conexión MIDI</h2>
+<div class="status" id="midiStatus">MIDI no conectado. Para MIDI web, usa un navegador compatible (por ejemplo Chrome o Edge de escritorio) y una conexión segura HTTPS.</div>
+<div class="actions"><button class="primary" id="connect">Conectar teclado MIDI</button><button id="disconnect" disabled>Desconectar</button></div>
+<p class="muted">Nota: Safari en iPad/iPhone normalmente no ofrece Web MIDI. Esta versión puede abrirse en iPad para revisar la interfaz, pero la entrada MIDI requiere un entorno compatible.</p>
+</section>
+
+<section class="card">
+<h2>3. Sesión de práctica</h2>
+<div class="stats">
+<div class="stat"><small>Velocidad actual</small><strong id="bpm">45 BPM</strong></div>
+<div class="stat"><small>Exactitud del intento</small><strong id="accuracy">—</strong></div>
+<div class="stat"><small>Notas correctas</small><strong id="score">0 / 16</strong></div>
+<div class="stat"><small>Intentos exitosos</small><strong id="wins">0</strong></div>
+</div>
+<div class="bar"><span id="progress"></span></div>
+<div class="notes" id="sequence">C4 · D4 · E4 · F4 · G4 · F4 · E4 · D4</div>
+<p class="muted" id="handHint">Toca las notas en orden siguiendo el pulso. La secuencia es una muestra didáctica, no una edición completa de los libros.</p>
+<div class="actions"><button class="primary" id="startBtn" disabled>Comenzar intento</button><button id="stopBtn" disabled>Detener</button><button id="resetBtn">Reiniciar sesión</button></div>
+<div class="status" id="feedback" aria-live="polite">Conecta el teclado MIDI para comenzar.</div>
+</section>
+
+<section class="card">
+<h2>4. Historial de esta sesión</h2>
+<div id="history" class="muted">Aún no hay intentos registrados.</div>
+</section>
+<p class="muted">La evaluación compara las notas MIDI con la secuencia esperada y mide el tiempo de cada nota. Para una evaluación musical más avanzada habrá que añadir lectura de partitura, detección de notas simultáneas y análisis de duración/legato.</p>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const ids=['method','exercise','hand','start','target','threshold','increment','tolerance','reps','rest'];
+const defaults={method:'hanon',exercise:'0',hand:'right',start:'45',target:'100',threshold:'90',increment:'3',tolerance:'150',reps:'2',rest:'5'};
+const patterns={
+ hanon:[[60,62,64,65,67,65,64,62],[60,64,62,65,64,67,65,64],[60,62,64,67,65,64,62,60]],
+ czerny:[[60,62,64,65,67,69,71,72],[60,64,67,64,62,65,69,65],[60,63,65,67,69,67,65,63]]
+};
+let midi=null,input=null,bpm=45,active=false,seq=[],position=0,correct=0,total=0,attemptBpm=45,wins=0,attempt=0,history=[],startedAt=0,rep=0,restTimer=null,audioCtx=null;
+const name=n=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][n%12]+(Math.floor(n/12)-1);
+function getPattern(){
+ let p=patterns[$('method').value][Number($('exercise').value)].slice();
+ if($('hand').value==='left')p=p.map(n=>n-12);
+ if($('hand').value==='both')p=p.flatMap(n=>[n,n-12]);
+ return p;
+}
+function renderSeq(){seq=getPattern();$('sequence').textContent=seq.map(name).join(' · ');$('score').textContent=`${correct} / ${total}`;}
+function update(){ $('bpm').textContent=bpm.toFixed(2)+' BPM';$('wins').textContent=wins;$('score').textContent=`${correct} / ${total}`;$('progress').style.width=(total?correct/total*100:0)+'%';}
+function readConfig(){
+ const c={};ids.forEach(id=>c[id]=$(id).value);
+ const start=+c.start,target=+c.target,threshold=+c.threshold,inc=+c.increment,tol=+c.tolerance,reps=+c.reps,rest=+c.rest;
+ if(!Number.isFinite(start)||!Number.isFinite(target)||start<20||target<start||target>300||threshold<1||threshold>100||inc<=0||inc>50||tol<20||tol>1000||reps<1||reps>20||rest<0||rest>300)throw Error('Revisa los parámetros: objetivo ≥ inicio; BPM 20–300; exactitud 1–100%; incremento > 0%.');
+ return c;
+}
+function save(){try{readConfig();localStorage.setItem('pianoSpeedTrainerConfig',JSON.stringify(Object.fromEntries(ids.map(id=>[id,$(id).value]))));$('feedback').textContent='Configuración guardada en este dispositivo.';}catch(e){$('feedback').textContent=e.message;}}
+function load(){try{let c=JSON.parse(localStorage.getItem('pianoSpeedTrainerConfig')||'null');if(c)ids.forEach(id=>{if(c[id]!==undefined)$(id).value=c[id];});}catch(e){}}
+function tone(freq=880,duration=.06){try{audioCtx=audioCtx||new AudioContext();let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=freq;g.gain.value=.07;o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration);}catch(e){}}
+async function connect(){
+ if(!navigator.requestMIDIAccess){$('midiStatus').textContent='Este navegador no ofrece Web MIDI. Prueba Chrome o Edge de escritorio; iOS Safari no suele admitirlo.';return;}
+ try{
+  midi=await navigator.requestMIDIAccess();
+  const inputs=[...midi.inputs.values()];
+  if(!inputs.length){$('midiStatus').textContent='No se detectó entrada MIDI. Revisa el cable, el adaptador y que el piano esté encendido.';return;}
+  input=inputs[0];input.onmidimessage=onMidi;
+  $('midiStatus').textContent='Conectado: '+(input.name||'teclado MIDI');
+  $('startBtn').disabled=false;$('disconnect').disabled=false;
+  midi.onstatechange=()=>{if(input&&!midi.inputs.has(input.id))disconnect();};
+ }catch(e){$('midiStatus').textContent='No se pudo conectar MIDI: '+e.message;}
+}
+function disconnect(){if(input)input.onmidimessage=null;input=null;$('midiStatus').textContent='MIDI desconectado.';$('startBtn').disabled=true;$('disconnect').disabled=true;active=false;}
+function start(){
+ try{readConfig();}catch(e){$('feedback').textContent=e.message;return;}
+ if(!input){$('feedback').textContent='Conecta primero tu teclado MIDI.';return;}
+ if(!wins)bpm=+ $('start').value;
+ seq=getPattern();attemptBpm=bpm;rep=0;position=0;correct=0;total=seq.length*+$('reps').value;attempt++;active=true;startedAt=performance.now();
+ $('accuracy').textContent='—';$('feedback').textContent='¡Adelante! Toca la secuencia al pulso.';$('startBtn').disabled=true;$('stopBtn').disabled=false;update();tone();
+}
+function onMidi(e){
+ const [status,note,velocity]=e.data;
+ if(!active||(status&0xf0)!==0x90||velocity===0)return;
+ const now=performance.now(),beat=60000/attemptBpm;
+ const expected=seq[position],expectedTime=startedAt+(rep*seq.length+position)*beat;
+ const pitch=note===expected,ontime=Math.abs(now-expectedTime)<=+$('tolerance').value;
+ if(pitch&&ontime)correct++;
+ position++;
+ $('accuracy').textContent=Math.round(correct/total*100)+'%';
+ $('feedback').textContent=(pitch?'Nota correcta':'Nota esperada: '+name(expected))+' · '+(ontime?'ritmo dentro del margen':'fuera del margen');
+ tone(pitch?1046:440,.045);
+ if(position>=seq.length){position=0;rep++;if(rep>=+$('reps').value)finish();else $('feedback').textContent=`Repetición ${rep+1} de ${$('reps').value}: continúa.`;}
+ update();
+}
+function finish(){
+ active=false;let pct=Math.round(correct/total*100),pass=pct>=+$('threshold').value,old=bpm;
+ if(pass){wins++;bpm=Math.min(+$('target').value,bpm*(1+(+$('increment').value/100)));}
+ history.unshift({attempt,speed:attemptBpm,pct,pass,next:bpm});
+ $('history').innerHTML='<table><thead><tr><th>Intento</th><th>Velocidad</th><th>Exactitud</th><th>Resultado</th></tr></thead><tbody>'+history.slice(0,12).map(h=>`<tr><td>${h.attempt}</td><td>${h.speed.toFixed(2)} BPM</td><td>${h.pct}%</td><td>${h.pass?'Superado':'Repetir'}</td></tr>`).join('')+'</tbody></table>';
+ $('feedback').textContent=pass?(bpm>=+$('target').value?'¡Objetivo alcanzado!':'¡Meta superada! Velocidad aumentada de '+old.toFixed(2)+' a '+bpm.toFixed(2)+' BPM.'):'No se alcanzó la exactitud mínima. Se mantiene '+bpm.toFixed(2)+' BPM.';
+ $('startBtn').disabled=!input;$('stopBtn').disabled=true;update();
+}
+function stop(){active=false;$('feedback').textContent='Intento detenido. No se registró como éxito.';$('startBtn').disabled=!input;$('stopBtn').disabled=true;}
+$('connect').onclick=connect;$('disconnect').onclick=disconnect;$('startBtn').onclick=start;$('stopBtn').onclick=stop;
+$('save').onclick=save;$('defaults').onclick=()=>{ids.forEach(id=>$(id).value=defaults[id]);save();renderSeq();};
+$('resetBtn').onclick=()=>{stop();bpm=+$('start').value||45;wins=0;attempt=0;correct=0;total=0;history=[];$('accuracy').textContent='—';$('history').textContent='Aún no hay intentos registrados.';renderSeq();update();$('feedback').textContent='Sesión reiniciada.';};
+['method','exercise','hand'].forEach(id=>$(id).addEventListener('change',()=>{if(!active){renderSeq();}}));
+load();bpm=+$('start').value||45;renderSeq();update();
+})();
+</script>
+</body></html>
